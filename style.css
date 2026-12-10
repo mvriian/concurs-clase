@@ -165,11 +165,32 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 }
 .photo-del:hover{background:var(--red);color:#fff}
 .score-sec-title{margin-bottom:12px;font-size:1.25rem;color:var(--gold)}
+.photo-grid{
+  display:flex;flex-wrap:nowrap;gap:10px;overflow-x:auto;padding-bottom:8px;
+  scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;
+  scrollbar-color:rgba(240,200,105,.45) transparent;scrollbar-width:thin;
+}
+.photo-grid::-webkit-scrollbar{height:6px}
+.photo-grid::-webkit-scrollbar-thumb{background:rgba(240,200,105,.45);border-radius:999px}
+.photo-item{
+  position:relative;flex:0 0 156px;aspect-ratio:4/3;scroll-snap-align:start;
+  border-radius:14px;overflow:hidden;border:1px solid var(--line);background:rgba(0,0,0,.3);
+}
 .lightbox{
   position:fixed;inset:0;z-index:20;background:rgba(5,12,9,.92);backdrop-filter:blur(6px);
   display:grid;place-items:center;padding:24px;
 }
-.lightbox[hidden]{display:none}
+.lightbox[hidden],.lb-nav[hidden]{display:none}
+.lb-nav{
+  position:fixed;top:50%;transform:translateY(-50%);z-index:22;
+  width:46px;height:46px;border-radius:50%;
+  background:rgba(20,38,31,.92);border:1px solid rgba(240,200,105,.55);
+  color:#f5efe0;font-size:1.8rem;line-height:1;
+  display:grid;place-items:center;
+}
+.lb-nav:hover{background:rgba(214,40,57,.85)}
+.lb-prev{left:18px}
+.lb-next{right:18px}
 .lightbox img{max-width:100%;max-height:84vh;border-radius:16px;border:1px solid rgba(240,200,105,.4);box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .lb-close{
   position:fixed;top:18px;right:22px;width:42px;height:42px;border-radius:50%;
