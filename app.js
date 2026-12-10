@@ -228,9 +228,13 @@ async function showScore(cls) {
   loading();
   const vals = {};
   CATEGORIES.forEach(c => (vals[c.id] = 0));
+  let hasSaved = false;
   try {
     const snap = await getDoc(doc(db, "scores", session + "_" + cls));
-    if (snap.exists()) Object.assign(vals, snap.data().scores);
+    if (snap.exists()) {
+      hasSaved = true;
+      Object.assign(vals, snap.data().scores);
+    }
   } catch (e) {
     toast("Nu am putut încărca punctajul", true);
   }
@@ -253,7 +257,10 @@ async function showScore(cls) {
         </div>`).join("")}
       <div class="total-bar">
         <div class="num"><span id="total">${total()}</span> <small>/ 100 p</small></div>
-        <button class="save" id="save">Salvează punctajul</button>
+        <div class="score-actions">
+          ${hasSaved ? '<button type="button" class="reset-score" id="reset-score">Resetează</button>' : ""}
+          <button class="save" id="save">Salvează punctajul</button>
+        </div>
       </div>
     </div>`;
 
@@ -281,8 +288,27 @@ async function showScore(cls) {
     num.addEventListener("blur", () => (num.value = vals[c.id]));
   });
   document.getElementById("back").addEventListener("click", showClasses);
+  const resetBtn = document.getElementById("reset-score");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", async () => {
+      if (!confirm("Resetezi punctajul acordat pentru " + classLabel(cls) + "?")) return;
+      resetBtn.disabled = true;
+      const saveBtn = document.getElementById("save");
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        await deleteDoc(doc(db, "scores", session + "_" + cls));
+        toast("Punctaj resetat");
+        showClasses();
+      } catch (err) {
+        resetBtn.disabled = false;
+        if (saveBtn) saveBtn.disabled = false;
+        toast("Nu am putut reseta punctajul. Încearcă din nou.", true);
+      }
+    });
+  }
   document.getElementById("save").addEventListener("click", async e => {
     e.target.disabled = true;
+    if (resetBtn) resetBtn.disabled = true;
     try {
       await setDoc(doc(db, "scores", session + "_" + cls), {
         user: session,
@@ -294,6 +320,7 @@ async function showScore(cls) {
       showClasses();
     } catch (err) {
       e.target.disabled = false;
+      if (resetBtn) resetBtn.disabled = false;
       toast("Nu am putut salva. Încearcă din nou.", true);
     }
   });
