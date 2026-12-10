@@ -1,5 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { initializeFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 const USERS = [
@@ -35,6 +36,7 @@ const CATEGORIES = [
 const app = document.getElementById("app");
 const toastEl = document.getElementById("toast");
 let db = null;
+let storage = null;
 let session = sessionStorage.getItem("uid");
 
 const userById = id => USERS.find(u => u.id === id);
@@ -60,6 +62,40 @@ function initDb() {
   if (firebaseConfig.apiKey.startsWith("PASTE")) return false;
   db = initializeFirestore(initializeApp(firebaseConfig), { experimentalForceLongPolling: true, useFetchStreams: false }, "default");
   return true;
+}
+
+function compressImage(file, maxSide = 1400, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let { width, height } = img;
+      if (width > maxSide || height > maxSide) {
+        if (width >= height) {
+          height = Math.round((height * maxSide) / width);
+          width = maxSide;
+        } else {
+          width = Math.round((width * maxSide) / height);
+          height = maxSide;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        blob => (blob ? resolve(blob) : reject(new Error("Compresie eșuată"))),
+        "image/jpeg",
+        quality
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Imagine invalidă"));
+    };
+    img.src = url;
+  });
 }
 
 async function fetchAllScores() {
@@ -229,14 +265,21 @@ async function showScore(cls) {
   const vals = {};
   CATEGORIES.forEach(c => (vals[c.id] = 0));
   let hasSaved = false;
+  let photos = [];
   try {
-    const snap = await getDoc(doc(db, "scores", session + "_" + cls));
-    if (snap.exists()) {
+    const [scoreSnap, mediaSnap] = await Promise.all([
+      getDoc(doc(db, "scores", session + "_" + cls)),
+      getDoc(doc(db, "classMedia", cls))
+    ]);
+    if (scoreSnap.exists()) {
       hasSaved = true;
-      Object.assign(vals, snap.data().scores);
+      Object.assign(vals, scoreSnap.data().scores);
+    }
+    if (mediaSnap.exists() && Array.isArray(mediaSnap.data().photos)) {
+      photos = mediaSnap.data().photos;
     }
   } catch (e) {
-    toast("Nu am putut încărca punctajul", true);
+    toast("Nu am putut încărca datele clasei", true);
   }
   const total = () => CATEGORIES.reduce((a, c) => a + (Number(vals[c.id]) || 0), 0);
 
@@ -245,8 +288,25 @@ async function showScore(cls) {
       <button class="back" id="back">← Înapoi la clase</button>
       <div class="score-head">
         <h2>${classLabel(cls)}</h2>
-        <p class="muted">Acordă puncte la fiecare categorie, în limita maximului.</p>
+        <p class="muted">Vezi pozele clasei, apoi derulează jos pentru a acorda punctajele.</p>
       </div>
+
+      <section class="photo-box">
+        <div class="photo-top">
+          <div>
+            <h3>Poze clasă <span class="photo-count" id="photo-count">(${photos.length})</span></h3>
+            <p class="muted">Pozele încărcate sunt vizibile pentru toți evaluatorii.</p>
+          </div>
+          <label class="add-photo-btn" id="add-photo-lbl">
+            + Adaugă poze
+            <input type="file" id="photo-input" accept="image/*" multiple class="hidden-input">
+          </label>
+        </div>
+        <div class="upload-status" id="upload-status"></div>
+        <div id="photo-gallery"></div>
+      </section>
+
+      <h3 class="score-sec-title">Punctaj pe categorii</h3>
       ${CATEGORIES.map(c => `
         <div class="cat">
           <div class="cat-head"><span>${c.name}</span><span class="max">max ${c.max} p</span></div>
@@ -262,7 +322,106 @@ async function showScore(cls) {
           <button class="save" id="save">Salvează punctajul</button>
         </div>
       </div>
+    </div>
+    <div class="lightbox" id="lightbox" hidden>
+      <button type="button" class="lb-close" id="lb-close" aria-label="Închide">×</button>
+      <img id="lb-img" alt="Poză clasă">
     </div>`;
+
+  const galleryEl = document.getElementById("photo-gallery");
+  const countEl = document.getElementById("photo-count");
+  const statusEl = document.getElementById("upload-status");
+  const photoInput = document.getElementById("photo-input");
+  const addLbl = document.getElementById("add-photo-lbl");
+  const lightbox = document.getElementById("lightbox");
+  const lbImg = document.getElementById("lb-img");
+
+  function renderGallery() {
+    countEl.textContent = `(${photos.length})`;
+    if (!photos.length) {
+      galleryEl.innerHTML = '<div class="photo-empty">Încă nu a fost adăugată nicio poză pentru această clasă.</div>';
+      return;
+    }
+    galleryEl.innerHTML = `
+      <div class="photo-grid">
+        ${photos.map((p, idx) => `
+          <div class="photo-item">
+            <img src="${p.url}" alt="Poză ${classLabel(cls)} ${idx + 1}" loading="lazy" data-idx="${idx}">
+            <button type="button" class="photo-del" data-idx="${idx}" title="Șterge poza" aria-label="Șterge poza">×</button>
+          </div>`).join("")}
+      </div>`;
+
+    galleryEl.querySelectorAll("img").forEach(img =>
+      img.addEventListener("click", () => {
+        lbImg.src = photos[Number(img.dataset.idx)].url;
+        lightbox.hidden = false;
+      })
+    );
+
+    galleryEl.querySelectorAll(".photo-del").forEach(btn =>
+      btn.addEventListener("click", async e => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.idx);
+        const target = photos[idx];
+        if (!target || !confirm("Ștergi această poză?")) return;
+        btn.disabled = true;
+        try {
+          await setDoc(doc(db, "classMedia", cls), { photos: arrayRemove(target) }, { merge: true });
+          if (target.path) {
+            deleteObject(ref(storage, target.path)).catch(() => {});
+          }
+          photos = photos.filter((_, i) => i !== idx);
+          renderGallery();
+          toast("Poză ștearsă");
+        } catch (err) {
+          btn.disabled = false;
+          toast("Nu am putut șterge poza", true);
+        }
+      })
+    );
+  }
+
+  renderGallery();
+
+  lightbox.addEventListener("click", e => {
+    if (e.target === lightbox || e.target.id === "lb-close") {
+      lightbox.hidden = true;
+      lbImg.src = "";
+    }
+  });
+
+  photoInput.addEventListener("change", async () => {
+    const files = Array.from(photoInput.files || []);
+    photoInput.value = "";
+    if (!files.length) return;
+
+    photoInput.disabled = true;
+    addLbl.classList.add("disabled");
+    let uploaded = 0;
+
+    for (let i = 0; i < files.length; i++) {
+      statusEl.textContent = `Se încarcă poza ${i + 1} din ${files.length}…`;
+      try {
+        const blob = await compressImage(files[i]);
+        const path = `classes/${cls}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const storageRef = ref(storage, path);
+        await uploadBytes(storageRef, blob, { contentType: "image/jpeg" });
+        const url = await getDownloadURL(storageRef);
+        const entry = { url, path, by: session, at: Date.now() };
+        await setDoc(doc(db, "classMedia", cls), { photos: arrayUnion(entry) }, { merge: true });
+        photos.push(entry);
+        uploaded++;
+        renderGallery();
+      } catch (err) {
+        toast(`Eroare la încărcarea pozei ${i + 1}`, true);
+      }
+    }
+
+    statusEl.textContent = "";
+    photoInput.disabled = false;
+    addLbl.classList.remove("disabled");
+    if (uploaded) toast(uploaded === 1 ? "Poză adăugată" : `${uploaded} poze adăugate`);
+  });
 
   const totalEl = document.getElementById("total");
   const clamp = (c, v) => Math.min(c.max, Math.max(0, Math.round(v)));
