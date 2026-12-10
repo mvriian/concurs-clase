@@ -331,7 +331,10 @@ async function showScore(cls) {
     </div>
     <div class="lightbox" id="lightbox" hidden>
       <button type="button" class="lb-close" id="lb-close" aria-label="Închide">×</button>
+      <button type="button" class="lb-nav lb-prev" id="lb-prev" aria-label="Poză anterioară">‹</button>
       <img id="lb-img" alt="Poză clasă">
+      <button type="button" class="lb-nav lb-next" id="lb-next" aria-label="Poză următoare">›</button>
+      <div class="lb-counter" id="lb-counter"></div>
     </div>`;
 
   const galleryEl = document.getElementById("photo-gallery");
@@ -341,6 +344,26 @@ async function showScore(cls) {
   const addLbl = document.getElementById("add-photo-lbl");
   const lightbox = document.getElementById("lightbox");
   const lbImg = document.getElementById("lb-img");
+  const lbPrev = document.getElementById("lb-prev");
+  const lbNext = document.getElementById("lb-next");
+  const lbCounter = document.getElementById("lb-counter");
+  let lbIndex = 0;
+
+  function openLightbox(idx) {
+    if (!photos.length) return;
+    lbIndex = (idx + photos.length) % photos.length;
+    lbImg.src = photos[lbIndex].url;
+    lbCounter.textContent = `${lbIndex + 1} / ${photos.length}`;
+    const multi = photos.length > 1;
+    lbPrev.hidden = !multi;
+    lbNext.hidden = !multi;
+    lightbox.hidden = false;
+  }
+
+  function closeLightbox() {
+    lightbox.hidden = true;
+    lbImg.src = "";
+  }
 
   function renderGallery() {
     countEl.textContent = `(${photos.length})`;
@@ -358,10 +381,7 @@ async function showScore(cls) {
       </div>`;
 
     galleryEl.querySelectorAll("img").forEach(img =>
-      img.addEventListener("click", () => {
-        lbImg.src = photos[Number(img.dataset.idx)].url;
-        lightbox.hidden = false;
-      })
+      img.addEventListener("click", () => openLightbox(Number(img.dataset.idx)))
     );
 
     galleryEl.querySelectorAll(".photo-del").forEach(btn =>
@@ -389,12 +409,27 @@ async function showScore(cls) {
 
   renderGallery();
 
+lbPrev.addEventListener("click", e => {
+    e.stopPropagation();
+    openLightbox(lbIndex - 1);
+  });
+  lbNext.addEventListener("click", e => {
+    e.stopPropagation();
+    openLightbox(lbIndex + 1);
+  });
   lightbox.addEventListener("click", e => {
     if (e.target === lightbox || e.target.id === "lb-close") {
-      lightbox.hidden = true;
-      lbImg.src = "";
+      closeLightbox();
     }
   });
+  const onKeyDown = e => {
+    if (lightbox.hidden) return;
+    if (e.key === "Escape") closeLightbox();
+    else if (e.key === "ArrowLeft") openLightbox(lbIndex - 1);
+    else if (e.key === "ArrowRight") openLightbox(lbIndex + 1);
+  };
+  document.addEventListener("keydown", onKeyDown);
+  document.getElementById("back").addEventListener("click", () => document.removeEventListener("keydown", onKeyDown), { once: true });
 
   photoInput.addEventListener("change", async () => {
     const files = Array.from(photoInput.files || []);
