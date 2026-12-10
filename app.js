@@ -58,7 +58,7 @@ function loading() {
 
 function initDb() {
   if (firebaseConfig.apiKey.startsWith("PASTE")) return false;
-db = initializeFirestore(initializeApp(firebaseConfig), { experimentalForceLongPolling: true, useFetchStreams: false });
+  db = initializeFirestore(initializeApp(firebaseConfig), { experimentalForceLongPolling: true, useFetchStreams: false }, "default");
   return true;
 }
 
