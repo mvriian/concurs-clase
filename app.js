@@ -92,7 +92,7 @@ async function showPin(uid) {
     const snap = await getDoc(doc(db, "users", uid));
     data = snap.exists() ? snap.data() : {};
   } catch (e) {
-    toast("Nu m-am putut conecta la baza de date", true);
+    toast("Eroare: " + (e.code || e.message), true);
     return showUsers();
   }
   const setup = !data.pin;
