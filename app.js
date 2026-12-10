@@ -343,6 +343,44 @@ async function showLeaderboard() {
     return { cls, n, avgs, total: avgs.reduce((a, b) => a + b, 0) };
   }).sort((a, b) => b.total - a.total);
 
+  const GIMNAZIU_KEYS = new Set(["V", "VI", "VII", "VIII"]);
+  const sections = [
+    {
+      title: "Gimnaziu",
+      sub: "Clasele V – VIII",
+      items: rows.filter(r => GIMNAZIU_KEYS.has(r.cls.split("-")[0]))
+    },
+    {
+      title: "Liceu",
+      sub: "Clasele IX – XII",
+      items: rows.filter(r => !GIMNAZIU_KEYS.has(r.cls.split("-")[0]))
+    }
+  ];
+  const prizes = ["🏆 Premiul I", "🥈 Premiul II", "🥉 Premiul III"];
+
+  const renderBoard = items => items.length ? `<div class="board">${items.map((r, i) => `
+    <article class="rank-card ${i === 0 ? "top1" : ""}">
+      <div class="rank-top">
+        <div class="pos">${i + 1}</div>
+        <div class="rank-name">
+          <div class="rank-title">
+            <h3>${classLabel(r.cls)}</h3>
+            ${i < 3 ? `<span class="prize p${i + 1}">${prizes[i]}</span>` : ""}
+          </div>
+          <span>${r.n} din ${USERS.length} evaluatori</span>
+        </div>
+        <div class="rank-total">${fmt(r.total)}<small>din 100 p</small></div>
+      </div>
+      <div class="bars">
+        ${CATEGORIES.map((c, k) => `
+          <div class="bar-row">
+            <span>${c.name}</span>
+            <div class="track"><div class="fill" style="width:${(r.avgs[k] / c.max) * 100}%"></div></div>
+            <b>${fmt(r.avgs[k])} / ${c.max}</b>
+          </div>`).join("")}
+      </div>
+    </article>`).join("")}</div>` : '<div class="empty">Încă nu a fost acordat niciun punctaj la această categorie.</div>';
+
   app.innerHTML = `
     <div class="topbar">
       <button class="back" id="back" style="margin:0">← Înapoi la clase</button>
@@ -350,24 +388,16 @@ async function showLeaderboard() {
     </div>
     <section class="hero" style="margin-bottom:24px;text-align:left">
       <h1 style="font-size:clamp(2rem,5vw,2.8rem)">Clasament</h1>
-      <p>Media punctajelor acordate de evaluatori, pe fiecare categorie și în total.</p>
+      <p>Media punctajelor acordate de evaluatori, împărțită pe Gimnaziu și Liceu.</p>
     </section>
-    ${rows.length ? `<div class="board">${rows.map((r, i) => `
-      <article class="rank-card ${i === 0 ? "top1" : ""}">
-        <div class="rank-top">
-          <div class="pos">${i + 1}</div>
-          <div class="rank-name"><h3>${classLabel(r.cls)}</h3><span>${r.n} din ${USERS.length} evaluatori</span></div>
-          <div class="rank-total">${fmt(r.total)}<small>din 100 p</small></div>
+    ${sections.map(sec => `
+      <section class="board-sec">
+        <div class="sec-head">
+          <h2>${sec.title}</h2>
+          <span class="muted">${sec.sub}</span>
         </div>
-        <div class="bars">
-          ${CATEGORIES.map((c, k) => `
-            <div class="bar-row">
-              <span>${c.name}</span>
-              <div class="track"><div class="fill" style="width:${(r.avgs[k] / c.max) * 100}%"></div></div>
-              <b>${fmt(r.avgs[k])} / ${c.max}</b>
-            </div>`).join("")}
-        </div>
-      </article>`).join("")}</div>` : '<div class="empty">Încă nu a fost acordat niciun punctaj.</div>'}`;
+        ${renderBoard(sec.items)}
+      </section>`).join("")}`;
   document.getElementById("back").addEventListener("click", showClasses);
   document.getElementById("refresh").addEventListener("click", showLeaderboard);
 }
