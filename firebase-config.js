@@ -1,5 +1,5 @@
 export const firebaseConfig = {
-  apiKey: "AIzaSyAYN_cOesC5qo2ZjBcPpe-msgVn1W5SkUg",
+  apiKey: "AIzaSyCaoZbg5aFiSOUE3hBkegF8XT-eRcIEwpc",
   authDomain: "concurs-decorat-clase.firebaseapp.com",
   projectId: "concurs-decorat-clase",
   storageBucket: "concurs-decorat-clase.firebasestorage.app",
