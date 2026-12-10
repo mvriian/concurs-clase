@@ -10,7 +10,7 @@ const USERS = [
   { id: "bacila-georgiana", name: "BĂCILĂ GEORGIANA" },
   { id: "judele-david", name: "JUDELE DAVID" },
   { id: "ramba-dinu", name: "RAMBA DINU" }
-]; 
+];
 
 const GROUPS = [
   { key: "V", label: "Clasa a V-a", sections: ["A", "B", "C"] },
