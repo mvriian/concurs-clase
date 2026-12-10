@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { initializeFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 const USERS = [
@@ -58,7 +58,7 @@ function loading() {
 
 function initDb() {
   if (firebaseConfig.apiKey.startsWith("PASTE")) return false;
-  db = getFirestore(initializeApp(firebaseConfig));
+  db = initializeFirestore(initializeApp(firebaseConfig), { experimentalForceLongPolling: true });
   return true;
 }
 
